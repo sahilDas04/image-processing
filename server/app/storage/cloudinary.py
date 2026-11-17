@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from functools import partial
+from io import BytesIO
 
 import httpx
 
@@ -77,10 +78,17 @@ class CloudinaryStorageProvider(StorageProvider):
         data: bytes,
         content_type: str | None = None,
     ) -> str:
-        """Upload file bytes to Cloudinary using chunked upload."""
+        """Upload file bytes to Cloudinary using chunked upload.
+
+        ``upload_large`` calls ``.read()`` on its input (or treats it as a file
+        path), so raw ``bytes`` cannot be passed directly — wrap them in a
+        named BytesIO to keep the original filename in the multipart request.
+        """
+        file_io = BytesIO(data)
+        file_io.name = key.rsplit("/", 1)[-1] or "file"
         upload = partial(
             self._uploader.upload_large,
-            data,
+            file_io,
             public_id=self._remote_public_id(key),
             resource_type=_RESOURCE_TYPE,
             type=self.delivery_type,

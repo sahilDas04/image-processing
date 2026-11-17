@@ -113,6 +113,9 @@ response. Check in this order:
    converted to a readable 502 `STORAGE_UNAVAILABLE` in
    `app/services/upload.py:314` and `app/api/routes/images.py:55`. Check Render
    logs for `upload_storage_failed` / `Cloudinary upload failed`.
+   Note: `cloudinary.uploader.upload_large` calls `.read()` on its input and
+   treats raw `bytes` as a file path (`FileNotFoundError`). `storage.save` wraps
+   the bytes in a named `BytesIO`; keep that wrapper when editing the provider.
 3. **Wrong client API URL.** If `VITE_API_URL` is missing at build time,
    `client/src/lib/env.ts` falls back to `http://127.0.0.1:8000`, which an HTTPS
    Vercel page cannot reach (mixed content / connection refused). Vercel env

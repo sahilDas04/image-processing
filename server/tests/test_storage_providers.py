@@ -116,6 +116,37 @@ def test_cloudinary_provider_is_reachable_from_the_factory():
         ) = original_credentials
 
 
+def test_cloudinary_save_wraps_bytes_in_a_file_like_object(monkeypatch):
+    """upload_large calls .read(); passing raw bytes makes it treat them as a path."""
+    import asyncio
+
+    from app.core.config import settings as app_settings
+    from app.storage.cloudinary import CloudinaryStorageProvider
+
+    monkeypatch.setattr(app_settings, "cloudinary_cloud_name", "demo-cloud")
+    monkeypatch.setattr(app_settings, "cloudinary_api_key", "demo-key")
+    monkeypatch.setattr(app_settings, "cloudinary_api_secret", "demo-secret")
+
+    provider = CloudinaryStorageProvider()
+    seen: dict[str, object] = {}
+
+    def fake_upload_large(file_io, **options):
+        seen["has_read"] = callable(getattr(file_io, "read", None))
+        seen["name"] = getattr(file_io, "name", None)
+        seen["data"] = file_io.read()
+        seen["options"] = options
+        return {"public_id": "image-processing/user-1/abc123"}
+
+    monkeypatch.setattr(provider._uploader, "upload_large", fake_upload_large)
+
+    key = "user-1/abc123.png"
+    assert asyncio.run(provider.save(key=key, data=b"PNGDATA")) == key
+    assert seen["has_read"] is True
+    assert seen["name"] == "abc123.png"
+    assert seen["data"] == b"PNGDATA"
+    assert seen["options"]["chunk_size"] > 0
+
+
 def test_cloudinary_provider_refuses_to_start_without_credentials():
     """Better a boot-time failure than a silent fallback to ephemeral local disk."""
     import app.storage as storage_module
