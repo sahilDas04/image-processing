@@ -6,9 +6,10 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from fastapi import UploadFile
+from fastapi import UploadFile, status
 
 from app.core.config import settings
+from app.core.exceptions import AppError
 from app.db.models.image import Image
 from app.repositories.image_repo import ImageRepository
 from app.services.image_validation import (
@@ -307,7 +308,15 @@ class UploadService:
         width, height = image.size
         storage_key = f"{user_id}/{uuid.uuid4().hex}.{extension}"
 
-        await storage.save(key=storage_key, data=contents, content_type=mime_type)
+        try:
+            await storage.save(key=storage_key, data=contents, content_type=mime_type)
+        except Exception as exc:
+            logger.error("upload_storage_failed key=%s error=%s", storage_key, exc)
+            raise AppError(
+                "Image storage is temporarily unavailable. Please try again.",
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                error_code="STORAGE_UNAVAILABLE",
+            ) from exc
 
         record = await repo.create(
             user_id=user_id,

@@ -49,6 +49,12 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 async def startup() -> None:
     """Log startup and verify DB connectivity."""
     logger.info("Starting %s", settings.app_name)
+    logger.info("Allowed CORS origins: %s", ", ".join(settings.allowed_origins) or "(none)")
+    if all("localhost" in o or "127.0.0.1" in o for o in settings.allowed_origins):
+        logger.warning(
+            "ALLOWED_ORIGINS only contains localhost origins. "
+            "Set it to the deployed frontend URL or browser requests will be blocked."
+        )
     # Engine is lazy — a ping forces connection pool creation.
     try:
         async with engine.connect() as conn:

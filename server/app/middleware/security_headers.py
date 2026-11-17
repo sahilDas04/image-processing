@@ -27,7 +27,9 @@ async def add_security_headers(
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    # This API is deliberately consumed by a frontend on another origin.
+    # "same-origin" here would block legitimate cross-origin no-cors reads.
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
     response.headers["Content-Security-Policy"] = CSP
     # Only advertise HSTS on HTTPS connections; a plain-HTTP response with this
     # header is ignored by browsers but adding it unconditionally is safe.

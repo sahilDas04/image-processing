@@ -139,7 +139,6 @@ export default function HomePage() {
     try {
       const response = await api.post("/api/v1/images/to-pdf", formData, {
         responseType: "blob",
-        headers: { "Content-Type": "multipart/form-data" },
       });
       applyResult(response);
     } catch (err: unknown) {
@@ -187,7 +186,6 @@ export default function HomePage() {
     try {
       const response = await api.post("/api/v1/images/process", formData, {
         responseType: "blob",
-        headers: { "Content-Type": "multipart/form-data" },
       });
       applyResult(response);
     } catch (err: unknown) {

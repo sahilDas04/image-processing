@@ -3,6 +3,8 @@ import asyncio
 import logging
 from functools import partial
 
+import httpx
+
 from app.core.config import settings
 from app.storage.base import StorageProvider
 
@@ -11,6 +13,8 @@ logger = logging.getLogger(__name__)
 # Store files as raw assets so images and PDFs retain their original bytes.
 _RESOURCE_TYPE = "raw"
 _CHUNK_SIZE = 6_000_000
+# Bound every Cloudinary call so a hung upload cannot stall a request forever.
+_CLOUDINARY_TIMEOUT_SECONDS = 30
 
 
 def _to_public_id(key: str) -> str:
@@ -52,6 +56,7 @@ class CloudinaryStorageProvider(StorageProvider):
             api_key=settings.cloudinary_api_key,
             api_secret=settings.cloudinary_api_secret,
             secure=True,
+            timeout=_CLOUDINARY_TIMEOUT_SECONDS,
         )
 
         self._cloudinary = cloudinary
@@ -83,7 +88,12 @@ class CloudinaryStorageProvider(StorageProvider):
             chunk_size=_CHUNK_SIZE,
         )
 
-        result = await asyncio.to_thread(upload)
+        try:
+            result = await asyncio.to_thread(upload)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Cloudinary upload failed for '{key}': {exc}"
+            ) from exc
 
         if not result or result.get("error"):
             error = (result or {}).get("error") or {}
@@ -95,16 +105,33 @@ class CloudinaryStorageProvider(StorageProvider):
         return key
 
     async def load(self, key: str) -> bytes:
-        """Download an asset from Cloudinary."""
-        fetch = partial(
-            self._api.download,
-            self._remote_public_id(key),
-            resource_type=_RESOURCE_TYPE,
-            type=self.delivery_type,
-        )
+        """Download an asset from Cloudinary.
 
+        ``cloudinary.api`` has no ``download`` helper in current SDK versions,
+        so the Admin API resolves the delivery URL and it is fetched with the
+        API credentials (required for private raw assets).
+        """
         try:
-            data = await asyncio.to_thread(fetch)
+            asset = await asyncio.to_thread(
+                partial(
+                    self._api.resource,
+                    self._remote_public_id(key),
+                    resource_type=_RESOURCE_TYPE,
+                    type=self.delivery_type,
+                )
+            )
+            url = (asset or {}).get("secure_url")
+            if not url:
+                raise LookupError("Cloudinary returned no delivery URL")
+
+            async with httpx.AsyncClient(
+                timeout=_CLOUDINARY_TIMEOUT_SECONDS,
+                auth=(settings.cloudinary_api_key, settings.cloudinary_api_secret),
+                follow_redirects=True,
+            ) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                data = response.content
         except Exception as exc:
             logger.warning(
                 "Cloudinary download failed for '%s': %s",

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
+from app.core.exceptions import AppError
 from app.core.filenames import build_content_disposition
 from app.db.models.user import User
 from app.repositories.image_repo import ImageRepository
@@ -50,7 +51,15 @@ async def _persist_result(
         "application/zip": "zip",
     }.get(media_type, "bin")
     key = f"{user.id}/result/{uuid.uuid4().hex}.{ext}"
-    await storage.save(key=key, data=content, content_type=media_type)
+    try:
+        await storage.save(key=key, data=content, content_type=media_type)
+    except Exception as exc:
+        logger.error("result_storage_failed key=%s error=%s", key, exc)
+        raise AppError(
+            "Image storage is temporarily unavailable. Please try again.",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            error_code="STORAGE_UNAVAILABLE",
+        ) from exc
 
     repo = JobRepository(session)
     job = await repo.create_job(

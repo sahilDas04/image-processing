@@ -66,12 +66,9 @@ async function uploadChunk(
   formData.append("upload_id", uploadId);
   formData.append("chunk_index", String(chunk.index));
   formData.append("chunk_total", String(chunk.blob.size)); // We'll send total chunks separately
-  formData.append("file", chunk.blob, `chunk_${chunk.index}`);
+  formData.append("chunk", chunk.blob, `chunk_${chunk.index}`);
 
-  await api.post("/api/v1/upload/chunk", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-    signal,
-  });
+  await api.post("/api/v1/upload/chunk", formData, { signal });
 }
 
 /**
@@ -264,7 +261,6 @@ export async function regularUpload(
     // This is a simplified version - in production you'd use XMLHttpRequest
     // or a library like axios-progress-bar for real progress
     const response = await api.post("/api/v1/upload", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
       signal,
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total && onProgress) {
