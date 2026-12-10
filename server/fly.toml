@@ -1,0 +1,20 @@
+# fly.toml app configuration file generated for image-proccessing-api on 2026-12-10T11:02:47+05:30
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'image-proccessing-api'
+primary_region = 'sin'
+
+[build]
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = 'off'
+  auto_start_machines = false
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '1gb'
+  cpus = 1
