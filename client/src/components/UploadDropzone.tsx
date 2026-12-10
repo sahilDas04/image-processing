@@ -219,7 +219,7 @@ export function UploadDropzone({
               Drag & drop your file here or click to browse
             </p>
             <p className="mt-2 text-xs text-muted-foreground/70">
-              JPEG • PNG • WebP • PDF{multiple ? " • Multiple files supported" : ""}
+              JPEG • PNG • WebP {multiple ? " • Multiple files supported" : ""}
               <br />
               Maximum file size: {maxSizeDisplay}
             </p>
